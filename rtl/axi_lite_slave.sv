@@ -38,10 +38,10 @@ module axi_lite_slave (
     localparam logic [1:0] RESP_SLVERR = 2'b10;
     localparam logic [31:0] DATA_ADDR = 32'h0000_0000;
 
-    logic [31:0] fifo_mem [0:15];
-    logic [3:0]  wr_ptr, rd_ptr;
-    logic [4:0]  fifo_count;
-    logic        write_commit, push, pop;
+    logic        write_commit;
+    logic        fifo_push_req, fifo_pop_req;
+    logic        fifo_push, fifo_pop;
+    logic [31:0] fifo_front_data;
 
     logic        aw_pending;
     logic [31:0] awaddr_q;
@@ -55,38 +55,23 @@ module axi_lite_slave (
 
     assign write_commit = aw_pending && w_pending && !BVALID;
 
-    assign push = write_commit
-               && (awaddr_q == DATA_ADDR)
-               && (wstrb_q == 4'hF)
-               && (fifo_count < 5'd16);
+    assign fifo_push_req = write_commit
+                        && (awaddr_q == DATA_ADDR)
+                        && (wstrb_q == 4'hF);
 
-    assign pop = ARVALID && ARREADY
-              && (ARADDR == DATA_ADDR)
-              && (fifo_count != 5'd0);
+    assign fifo_pop_req = ARVALID && ARREADY
+                       && (ARADDR == DATA_ADDR);
 
-    //FIFO
-    always_ff @(posedge ACLK or negedge ARESETn) begin
-        if (!ARESETn) begin
-            fifo_count <= 5'd0;
-            wr_ptr     <= 4'd0;
-            rd_ptr     <= 4'd0;
-        end else begin
-            if (push) begin
-                fifo_mem[wr_ptr] <= wdata_q;
-                wr_ptr           <= wr_ptr + 1'b1;
-            end
-
-            if (pop) begin
-                rd_ptr <= rd_ptr + 1'b1;
-            end
-
-            case ({push, pop})
-                2'b10: fifo_count <= fifo_count + 1'b1;
-                2'b01: fifo_count <= fifo_count - 1'b1;
-                default: begin end
-            endcase
-        end
-    end
+    sync_fifo fifo (
+        .clk           (ACLK),
+        .rst_n         (ARESETn),
+        .push_req      (fifo_push_req),
+        .pop_req       (fifo_pop_req),
+        .wdata         (wdata_q),
+        .push_accepted (fifo_push),
+        .pop_accepted  (fifo_pop),
+        .front_data    (fifo_front_data)
+    );
 
     //WRITE
     always_ff @(posedge ACLK or negedge ARESETn) begin
@@ -115,7 +100,7 @@ module axi_lite_slave (
             end
 
             if (write_commit) begin
-                BRESP      <= push ? RESP_OKAY : RESP_SLVERR;
+                BRESP      <= fifo_push ? RESP_OKAY : RESP_SLVERR;
                 BVALID     <= 1'b1;
                 aw_pending <= 1'b0;
                 w_pending  <= 1'b0;
@@ -136,8 +121,8 @@ module axi_lite_slave (
 
             if (ARVALID && ARREADY) begin
                 RVALID <= 1'b1;
-                RDATA  <= pop ? fifo_mem[rd_ptr] : 32'd0;
-                RRESP  <= pop ? RESP_OKAY : RESP_SLVERR;
+                RDATA  <= fifo_pop ? fifo_front_data : 32'd0;
+                RRESP  <= fifo_pop ? RESP_OKAY : RESP_SLVERR;
             end
         end
     end

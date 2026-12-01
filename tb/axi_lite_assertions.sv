@@ -128,11 +128,11 @@ module axi_lite_fifo_assertions (
 
 endmodule
 
-bind axi_lite_slave axi_lite_fifo_assertions fifo_sva (
-    .ACLK       (ACLK),
-    .ARESETn    (ARESETn),
-    .push       (push),
-    .pop        (pop),
+bind sync_fifo axi_lite_fifo_assertions fifo_sva (
+    .ACLK       (clk),
+    .ARESETn    (rst_n),
+    .push       (push_accepted),
+    .pop        (pop_accepted),
     .fifo_count (fifo_count),
     .wr_ptr     (wr_ptr),
     .rd_ptr     (rd_ptr)

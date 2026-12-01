@@ -4,6 +4,8 @@ This SystemVerilog/UVM project verifies a 16-entry, 32-bit FIFO accessed through
 
 ## Results
 
+These Xcelium results were recorded before the RTL was split into two modules.
+
 | Xcelium 25.03-s001, UVM 1.2 | Seed | Writes / reads | Functional coverage | UVM errors / fatals |
 | --- | ---: | ---: | ---: | ---: |
 | [Directed FIFO test](results/cadence/directed.log) | 1 | 17 / 18 | 100% | 0 / 0 |
@@ -24,17 +26,20 @@ An access to any other address returns `SLVERR`. The slave captures AW and W ind
 
 ## Verification
 
+The `axi_lite_slave` module handles AXI handshakes, address and strobe checks, and responses. The `sync_fifo` module manages storage and reports accepted pushes and pops. Its head data is available before a pop, so the slave captures it on the AR handshake.
+
 ```mermaid
 flowchart LR
     SEQ[Sequence] --> SEQR[Sequencer]
     SEQR --> DRV[Driver]
     DRV --> IF[AXI4-Lite interface]
-    IF <--> DUT[FIFO DUT]
+    IF <--> AXI[AXI4-Lite slave]
+    AXI <--> FIFO[Synchronous FIFO]
     IF --> MON[Monitor]
     MON --> SCB[Reference-model scoreboard]
     SCB --> COV[Functional coverage]
     IF --> AXISVA[AXI assertions]
-    DUT --> FIFOSVA[FIFO assertions]
+    FIFO --> FIFOSVA[FIFO assertions]
 ```
 
 - The driver completes one transaction at a time and supports independent AW/W delays and B/R response backpressure.
@@ -66,7 +71,7 @@ Each run directory contains its log and an SHM waveform of `tb_top.axi_if`. To o
 
 ## Repository layout
 
-- [rtl/](rtl/) contains the AXI4-Lite FIFO slave.
+- [rtl/](rtl/) contains [axi_lite_slave.sv](rtl/axi_lite_slave.sv) and [sync_fifo.sv](rtl/sync_fifo.sv).
 - [tb/](tb/) contains the UVM testbench, tests, and assertions.
 - [sim/](sim/) contains simulator scripts.
 - [results/](results/) contains simulation logs.

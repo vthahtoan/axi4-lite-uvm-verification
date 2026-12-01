@@ -8,6 +8,7 @@ xrun -64bit -sv -uvmhome CDNS-1.2 \
     -coverage u \
     -covoverwrite \
     +incdir+../../tb \
+    ../../rtl/sync_fifo.sv \
     ../../rtl/axi_lite_slave.sv \
     ../../tb/axi_lite_if.sv \
     ../../tb/axi_lite_assertions.sv \
